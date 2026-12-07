@@ -1,0 +1,40 @@
+name: Build dari zip
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ekstrak zip
+        run: |
+          Z=$(ls PapanTulis*.zip | head -1)
+          mkdir -p proyek
+          unzip -q -o "$Z" -d proyek
+          D=$(dirname "$(find proyek -name settings.gradle.kts | head -1)")
+          echo "PROYEK=$D" >> "$GITHUB_ENV"
+
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build APK debug
+        run: gradle assembleDebug --stacktrace
+        working-directory: ${{ env.PROYEK }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PapanTulis-APK
+          path: ${{ env.PROYEK }}/app/build/outputs/apk/debug/app-debug.apk
